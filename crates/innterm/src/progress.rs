@@ -28,7 +28,7 @@ use crate::{
     accent, dim, done, eprint,
     inline::{Inline, basic},
     step,
-    style::accent_ratatui,
+    style::{accent_ratatui, plain_text},
 };
 
 const FRAMES: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
@@ -57,7 +57,7 @@ impl Progress {
             step(message);
             return Self { state, thread: None };
         }
-        let message = message.to_string();
+        let message = plain_text(message);
         let shared = state.clone();
         let mut inline = Inline::open(1);
         let thread = thread::spawn(move || {
@@ -222,6 +222,13 @@ mod tests {
         assert!(wide.matches('━').count().abs_diff(wide.matches('─').count()) <= 1, "{wide}");
         assert_eq!(screen(40, 10_000_000), "⠋ Downloading");
         assert_eq!(screen(60, 0), "⠋ Downloading");
+    }
+
+    #[test]
+    fn painted_messages_lose_their_color_codes() {
+        let message = plain_text(format!("Uploading {}", accent("a.dmg")));
+        assert_eq!(message, "Uploading a.dmg");
+        assert_eq!(plain(&message, 0, 0, 80), "⠋ Uploading a.dmg");
     }
 
     #[test]

@@ -1,6 +1,6 @@
 [package]
 name = "innterm"
-version = "0.1.0"
+version = "0.1.1"
 description = "The look and prompts innatical's command-line tools share."
 edition.workspace = true
 rust-version.workspace = true
@@ -13,7 +13,7 @@ anstream = "1"
 anstyle = "1"
 anyhow.workspace = true
 clap.workspace = true
-ratatui = "0.30"
+ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
 rpassword = "7"
 unicode-width = "0.2"
 

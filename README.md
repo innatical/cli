@@ -45,7 +45,7 @@ Components are kept in `~/.local/share/inn`, or `%LOCALAPPDATA%\inn` on Windows.
 It checks whether Ratatui will work first, with `innterm::supported()`, and falls back to plain prompts and progress where it won't: in CI, pipes and background jobs, on basic terminals, and on ones that don't answer when asked where their cursor is. Set `INNTERM_PLAIN=1` to always use the plain versions, such as with a screen reader.
 
 ```toml
-innterm = { git = "https://github.com/innatical/cli", tag = "v0.1.0" }
+innterm = { git = "https://github.com/innatical/cli", tag = "v0.1.1" }
 ```
 
 See everything it draws with `cargo run -p innterm --example tour`.
@@ -62,4 +62,6 @@ Without `--beta`, `inn` installs the release GitHub marks as latest.
 
 ## Releasing
 
-Set the version in `Cargo.toml`, then push a matching tag such as `v0.2.0`.
+1. Set the version in `Cargo.toml`, commit it and push.
+2. On a Mac, run `scripts/release-macos.sh v0.2.0`. It builds the macOS version onto a draft release.
+3. Push the tag with `git tag v0.2.0 && git push origin v0.2.0`. CI adds the other builds and publishes the release.

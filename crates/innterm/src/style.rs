@@ -73,6 +73,11 @@ pub fn styles() -> Styles {
         .error(AnsiColor::Red.on_default().bold())
 }
 
+/// Ratatui would draw a painted text's color codes as they are.
+pub(crate) fn plain_text(text: impl Display) -> String {
+    anstream::adapter::strip_str(&text.to_string()).to_string()
+}
+
 pub(crate) fn accent_ratatui() -> ratatui::style::Color {
     match *ACCENT_COLOR {
         Color::Rgb(RgbColor(r, g, b)) => ratatui::style::Color::Rgb(r, g, b),

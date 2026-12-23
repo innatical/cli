@@ -2,7 +2,7 @@ use std::fmt::Display;
 
 use unicode_width::UnicodeWidthStr;
 
-use crate::{dim, print};
+use crate::{dim, print, style::plain_text};
 
 /// Rows of cells in aligned columns. Cells can be painted.
 pub struct Table {
@@ -48,7 +48,7 @@ impl Table {
 }
 
 fn width(cell: &str) -> usize {
-    anstream::adapter::strip_str(cell).to_string().width()
+    plain_text(cell).width()
 }
 
 #[cfg(test)]

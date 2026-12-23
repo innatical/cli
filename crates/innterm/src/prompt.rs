@@ -16,7 +16,12 @@ use ratatui::{
 };
 use unicode_width::UnicodeWidthStr;
 
-use crate::{accent, bold, dim, done, eprint, eprintln, inline::Inline, style::accent_ratatui, yellow};
+use crate::{
+    accent, bold, dim, done, eprint, eprintln,
+    inline::Inline,
+    style::{accent_ratatui, plain_text},
+    yellow,
+};
 
 const VISIBLE: usize = 10;
 
@@ -37,9 +42,8 @@ pub fn confirm(question: &str, default: bool) -> Result<bool> {
     ensure_interactive(question)?;
     if let Some(mut inline) = Inline::open(1) {
         let mut yes = default;
-        let finished = pick(&mut inline, &mut yes, press_confirm, |yes, frame| {
-            draw_confirm(*yes, question, frame)
-        });
+        let title = plain_text(question);
+        let finished = pick(&mut inline, &mut yes, press_confirm, |yes, frame| draw_confirm(*yes, &title, frame));
         drop(inline);
         finished?;
         done(format!("{} {}", bold(question), accent(if yes { "yes" } else { "no" })));
@@ -94,7 +98,8 @@ pub fn choose_many(question: &str, options: &[(&str, &str)]) -> Result<Vec<usize
 }
 
 fn pick_from(question: &str, options: &[(&str, &str)], many: bool) -> Result<Vec<usize>> {
-    let mut menu = Menu::new(question, options, many);
+    let title = plain_text(question);
+    let mut menu = Menu::new(&title, options, many);
     let Some(mut inline) = Inline::open(menu.height()) else {
         return numbered(question, options, many);
     };

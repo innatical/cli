@@ -1,0 +1,21 @@
+[package]
+name = "innterm"
+version = "0.1.0"
+description = "The look and prompts innatical's command-line tools share."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+anstream = "1"
+anstyle = "1"
+anyhow.workspace = true
+clap.workspace = true
+ratatui = "0.30"
+rpassword = "7"
+unicode-width = "0.2"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process", "termios"] }

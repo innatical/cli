@@ -60,7 +60,7 @@ The sign-in is kept in `~/.config/innatical-cli`, encrypted with a key in your d
 It checks whether Ratatui will work first, with `innterm::supported()`, and falls back to plain prompts and progress where it won't: in CI, pipes and background jobs, on basic terminals, and on ones that don't answer when asked where their cursor is. Set `INNTERM_PLAIN=1` to always use the plain versions, such as with a screen reader.
 
 ```toml
-innterm = { git = "https://github.com/innatical/cli", tag = "v0.1.1" }
+innterm = { git = "https://github.com/innatical/cli", branch = "main" }
 ```
 
 See everything it draws with `cargo run -p innterm --example tour`.

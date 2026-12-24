@@ -5,7 +5,7 @@ use std::{
     path::PathBuf,
 };
 
-use inn::{components::Component, github::GitHub, store::Store};
+use innatical_cli::{components::Component, github::GitHub, store::Store};
 use sha2::{Digest, Sha256};
 
 const REPO: &str = "acme/tool";

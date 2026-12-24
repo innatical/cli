@@ -15,7 +15,7 @@ pub struct Component {
     pub args: &'static [&'static str],
 }
 
-pub const INN: Component = Component {
+pub const INNATICAL_CLI: Component = Component {
     id: "inn",
     about: "This tool",
     repo: "innatical/cli",
@@ -34,7 +34,7 @@ pub const INN: Component = Component {
 pub const COMPONENTS: &[Component] = &[
     Component {
         id: "os",
-        about: "Install, connect and run innaticalOS servers, and build apps for them",
+        about: "Manage innaticalOS servers and what runs on them, and build apps for them",
         repo: "innatical/os",
         checksums: "innos-cli-SHA256SUMS",
         builds: &[

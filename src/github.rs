@@ -63,7 +63,7 @@ impl GitHub {
             .https_only(web.starts_with("https:"))
             .timeout_connect(Some(Duration::from_secs(20)))
             .http_status_as_error(false)
-            .user_agent(concat!("inn/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("innatical-cli/", env!("CARGO_PKG_VERSION")))
             .tls_config(TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).build())
             .build()
             .into();

@@ -7,11 +7,12 @@ use std::{
 
 use anyhow::{Context, Result, bail};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
-use inn::{
-    components::{COMPONENTS, Component, INN, find},
+use innatical_cli::{
+    account::{Account, CloudServer},
+    components::{COMPONENTS, Component, INNATICAL_CLI, find},
     store::Store,
 };
-use innterm::{Table, accent, dim, done, green, prompt};
+use innterm::{Table, accent, dim, done, green, next, prompt};
 
 /// innatical's command line. Add a component for each product you use.
 #[derive(Parser)]
@@ -40,14 +41,38 @@ enum Commands {
     Update { components: Vec<String> },
     /// Shows every component and which ones are installed
     List,
+    /// Signs in with your innaticalID
+    Login,
+    /// Signs out on this computer
+    Logout,
+    /// Shows who's signed in
+    Whoami,
+    /// Lists your innaticalCloud servers
+    Cloud {
+        #[arg(long)]
+        json: bool,
+        #[command(subcommand)]
+        command: Option<CloudCommands>,
+    },
+    #[command(hide = true)]
+    Token,
     #[command(hide = true)]
     Version,
     #[command(external_subcommand)]
     Run(Vec<OsString>),
 }
 
+#[derive(Subcommand)]
+enum CloudCommands {
+    /// Picks the server `inn os` commands manage
+    Use {
+        /// Asks which one when it isn't named
+        server: Option<String>,
+    },
+}
+
 fn main() -> ExitCode {
-    innterm::init(INN.id);
+    innterm::init(INNATICAL_CLI.id);
     let mut help = format!("{}\n", innterm::bold("Components:"));
     for component in COMPONENTS {
         help += &format!("  {}{}\n", accent(format!("{:<8}", component.id)), component.about);
@@ -99,19 +124,89 @@ fn run(command: Commands) -> Result<ExitCode> {
             }
             table.print();
         }
+        Commands::Login => {
+            let email = Account::open()?.login()?;
+            done(format!("Signed in as {email}"));
+            next(format!("See your servers with {}", accent("inn cloud")));
+        }
+        Commands::Logout => match Account::open()?.logout()? {
+            Some(true) => done("Signed out"),
+            Some(false) => innterm::warn("Signed out here, but innatical couldn't be told. Remove this computer in your account too."),
+            None => done("You weren't signed in"),
+        },
+        Commands::Whoami => match Account::open()?.email()? {
+            Some(email) => println!("{email}"),
+            None => bail!("you're not signed in. Sign in with: inn login"),
+        },
+        Commands::Cloud { json, command } => {
+            let servers = Account::open()?.servers()?;
+            match command {
+                None if json => println!("{}", serde_json::to_string_pretty(&servers)?),
+                None => list_servers(&servers),
+                Some(CloudCommands::Use { server }) => return use_server(&store, &servers, server.as_deref()),
+            }
+        }
+        Commands::Token => println!("{}", serde_json::to_string(&Account::open()?.token()?)?),
         Commands::Version => println!("{}", env!("CARGO_PKG_VERSION")),
         Commands::Run(args) => {
             let id = args[0].to_string_lossy();
             let Some(component) = COMPONENTS.iter().find(|component| component.id == id) else {
                 bail!("there's no `inn {id}` command. See: inn help");
             };
-            if store.installed(component)?.is_none() {
-                offer(&store, component)?;
-            }
-            return start(component, &store.path(component), &args[1..]);
+            return open(&store, component, &args[1..]);
         }
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn open(store: &Store, component: &Component, args: &[OsString]) -> Result<ExitCode> {
+    if store.installed(component)?.is_none() {
+        offer(store, component)?;
+    }
+    start(component, &store.path(component), args)
+}
+
+fn list_servers(servers: &[CloudServer]) {
+    if servers.is_empty() {
+        done("You don't have any servers on innaticalCloud yet");
+        next(format!("Install one with {}", accent("inn os install user@server")));
+        return;
+    }
+    let mut table = Table::new(["Server", "Address", "Organization", "Last seen"]);
+    for server in servers {
+        let address = server.address.as_deref().unwrap_or("no address yet");
+        let organization = server.organization.as_ref().map_or("", |organization| organization.name.as_str());
+        let seen = server.last_seen_at.as_deref().and_then(|at| at.get(..16)).unwrap_or_default();
+        let seen = dim(format!("{} UTC", seen.replace('T', " ")));
+        table.row([&accent(&server.name), &address, &organization, &seen]);
+    }
+    table.print();
+    next(format!("Manage one with {}", accent("inn cloud use <server>")));
+}
+
+fn use_server(store: &Store, servers: &[CloudServer], wanted: Option<&str>) -> Result<ExitCode> {
+    let servers: Vec<(&str, &str)> = servers
+        .iter()
+        .filter(|server| server.can_visit)
+        .filter_map(|server| Some((server.name.as_str(), server.address.as_deref()?)))
+        .collect();
+    let address = match wanted {
+        Some(wanted) => {
+            let short = |address: &str| address.split('.').next() == Some(wanted);
+            let found: Vec<_> = servers
+                .iter()
+                .filter(|(name, address)| name.eq_ignore_ascii_case(wanted) || *address == wanted || short(address))
+                .collect();
+            match found.as_slice() {
+                [(_, address)] => *address,
+                [] => bail!("you don't have a server called {wanted:?}. See them with: inn cloud"),
+                _ => bail!("more than one server is called {wanted:?}. Use its address instead"),
+            }
+        }
+        None if servers.is_empty() => bail!("you don't have any servers on innaticalCloud you can open"),
+        None => servers[prompt::choose("Which server?", &servers)?].1,
+    };
+    open(store, find("os")?, &["use".into(), address.into()])
 }
 
 fn add(store: &Store, component: &Component, channel: &str) -> Result<()> {
@@ -155,7 +250,7 @@ fn offer(store: &Store, component: &Component) -> Result<()> {
 
 fn update(store: &Store, ids: &[String]) -> Result<ExitCode> {
     let mut components = Vec::new();
-    for id in ids.iter().filter(|id| *id != INN.id) {
+    for id in ids.iter().filter(|id| *id != INNATICAL_CLI.id) {
         components.push(find(id)?);
     }
     if ids.is_empty() {
@@ -174,7 +269,7 @@ fn update(store: &Store, ids: &[String]) -> Result<ExitCode> {
             code = ExitCode::FAILURE;
         }
     };
-    if (ids.is_empty() || ids.iter().any(|id| id == INN.id)) && !cfg!(debug_assertions) {
+    if (ids.is_empty() || ids.iter().any(|id| id == INNATICAL_CLI.id)) && !cfg!(debug_assertions) {
         let path = env::current_exe()
             .and_then(|path| path.canonicalize())
             .context("couldn't find inn itself")?;
@@ -184,7 +279,10 @@ fn update(store: &Store, ids: &[String]) -> Result<ExitCode> {
                 accent("brew upgrade innatical/tap/cli")
             ));
         } else {
-            report(INN.id, store.update_self(&INN, env!("CARGO_PKG_VERSION"), &path));
+            report(
+                INNATICAL_CLI.id,
+                store.update_self(&INNATICAL_CLI, env!("CARGO_PKG_VERSION"), &path),
+            );
         }
     }
     for component in components {
@@ -196,6 +294,9 @@ fn update(store: &Store, ids: &[String]) -> Result<ExitCode> {
 fn start(component: &Component, path: &Path, args: &[OsString]) -> Result<ExitCode> {
     let mut command = Command::new(path);
     command.args(component.args).args(args);
+    if let Ok(inn) = env::current_exe() {
+        command.env("INNATICAL_CLI", inn);
+    }
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;

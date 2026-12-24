@@ -22,7 +22,7 @@ innaticalOS servers and desktops already come with an `inn` that has the OS comm
 
 | Component | What it's for |
 | --- | --- |
-| `os` | Installing, connecting and running [innaticalOS](https://github.com/innatical/os) servers, and building apps for them. It isn't available on Windows. |
+| `os` | Installing and managing [innaticalOS](https://github.com/innatical/os) servers and what runs on them, and building apps for them. It isn't available on Windows. |
 | `ship` | Signing, publishing and rolling back releases of self-updating apps with [innship](https://github.com/innatical/ship). |
 
 ```sh
@@ -37,6 +37,21 @@ inn remove os
 Components are kept in `~/.local/share/inn`, or `%LOCALAPPDATA%\inn` on Windows.
 
 `inn add` on its own lets you pick from a list.
+
+## Your servers
+
+Sign in with your innaticalID, and `inn` can manage the servers you have on innaticalCloud:
+
+```sh
+inn login                # approve this computer in your browser
+inn cloud                # list your servers
+inn cloud use acme       # pick the one commands are for
+inn os status
+```
+
+Servers that aren't on innaticalCloud work too, with `inn os connect <address>`. A computer stays signed in until you run `inn logout`, or until it hasn't been used for 30 days.
+
+The sign-in is kept in `~/.config/innatical-cli`, encrypted with a key in your device's keychain: Keychain on a Mac, Credential Manager on Windows, or the Secret Service on Linux. On a Mac, only `inn` can read that key without asking you. Without one, such as on most servers, `inn` warns you and saves it unencrypted in a file only you can read. Set `INNATICAL_KEYCHAIN=off` to skip the keychain. `inn` gives components a token that lasts ten minutes at most, never the sign-in itself.
 
 ## innterm
 
@@ -63,5 +78,5 @@ Without `--beta`, `inn` installs the release GitHub marks as latest.
 ## Releasing
 
 1. Set the version in `Cargo.toml`, commit it and push.
-2. On a Mac, run `scripts/release-macos.sh v0.2.0`. It builds the macOS version onto a draft release.
+2. On a Mac, run `scripts/release-macos.sh v0.2.0`. It builds the macOS version, signs it with the Developer ID certificate in your keychain and puts it on a draft release.
 3. Push the tag with `git tag v0.2.0 && git push origin v0.2.0`. CI adds the other builds and publishes the release.

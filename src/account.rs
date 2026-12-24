@@ -215,7 +215,14 @@ impl Account {
         std::os::unix::fs::DirBuilderExt::mode(&mut folder, 0o700);
         folder
             .create(&self.dir)
-            .and_then(|()| File::options().create(true).append(true).open(self.dir.join("account.lock")))
+            // Windows only locks files opened for writing, not for appending.
+            .and_then(|()| {
+                File::options()
+                    .create(true)
+                    .write(true)
+                    .truncate(false)
+                    .open(self.dir.join("account.lock"))
+            })
             .and_then(|file| file.lock().map(|()| file))
             .with_context(|| format!("couldn't use {}", self.dir.display()))
     }
